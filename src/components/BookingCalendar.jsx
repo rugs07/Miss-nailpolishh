@@ -1,5 +1,4 @@
 import { AnimatePresence, motion } from "framer-motion";
-import emailjs from "@emailjs/browser";
 import { CalendarDays, ChevronLeft, ChevronRight, Clock3 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -111,13 +110,11 @@ export default function BookingCalendar() {
       return;
     }
 
-    const serviceId = import.meta.env.VITE_EMAILJS_SERVICE_ID;
-    const templateId = import.meta.env.VITE_EMAILJS_TEMPLATE_ID;
-    const publicKey = import.meta.env.VITE_EMAILJS_PUBLIC_KEY;
-    if (!serviceId || !templateId || !publicKey) {
+    const accessKey = import.meta.env.VITE_WEB3FORMS_ACCESS_KEY;
+    if (!accessKey) {
       setSubmitState({
         type: "error",
-        message: "Email integration keys are missing. Add them in your .env file.",
+        message: "Web3Forms key is missing. Add VITE_WEB3FORMS_ACCESS_KEY in .env.",
       });
       return;
     }
@@ -125,7 +122,10 @@ export default function BookingCalendar() {
     setIsSubmitting(true);
     setSubmitState({ type: "", message: "" });
 
-    const templateParams = {
+    const payload = {
+      access_key: accessKey,
+      from_name: "Miss Nailpolish Booking Form",
+      subject: `New Booking: ${selectedService} (${selectedSlot})`,
       service_name: selectedService,
       booking_date: selectedDate?.toDateString(),
       booking_slot: selectedSlot,
@@ -135,7 +135,19 @@ export default function BookingCalendar() {
     };
 
     try {
-      await emailjs.send(serviceId, templateId, templateParams, publicKey);
+      const response = await fetch("https://api.web3forms.com/submit", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+      const result = await response.json();
+      if (!result.success) {
+        throw new Error(result.message || "Web3Forms submission failed.");
+      }
+
       setSubmitState({
         type: "success",
         message: "Booking request sent to your email successfully.",
@@ -145,7 +157,7 @@ export default function BookingCalendar() {
       setSelectedDate(null);
       setSelectedSlot("");
       setContactInfo({ name: "", phone: "", instagram: "" });
-    } catch (error) {
+    } catch {
       setSubmitState({
         type: "error",
         message: "Unable to send booking email right now. Please try again.",
